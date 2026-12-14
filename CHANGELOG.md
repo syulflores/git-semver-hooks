@@ -2,6 +2,10 @@
 
 All notable changes are documented here automatically by git-semver-hooks.
 
+## 0.25.1
+
+- fix: fixed updater to remove backups when update is successful
+
 ## 0.25.0
 
 - feat: added a clear lock command to prevent another-command-is-running lock

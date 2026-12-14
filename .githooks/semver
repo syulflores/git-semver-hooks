@@ -1,7 +1,7 @@
 #!/bin/sh
 # Manual installation, updates, uninstallation, synchronization, and recovery.
 set -eu
-semver_version='0.25.0'
+semver_version='0.25.1'
 
 usage() {
     cat <<'EOF'
@@ -344,26 +344,35 @@ update() (
             esac
         fi
     done
-    if test -z "$changed_files"; then
-        echo 'SemVer: updated to the most recent version.'
-        exit 0
+    if test -n "$changed_files"; then
+        update_backup=$(mktemp -d "$gitdir/semver-update-backup.XXXXXX")
+        for file in $changed_files; do
+            mkdir -p "$update_backup/$(dirname "$file")"
+            test ! -f "$file" || cp -p "$file" "$update_backup/$file"
+        done
+        update_applying=true
+        # Replace the dispatcher last, after downloading and validating everything.
+        for file in $changed_files; do
+            mkdir -p "$(dirname "$file")"
+            cp "$update_tmp/files/$file" "$file"
+            case "$file" in .githooks/*.conf) ;; .githooks/*) chmod +x "$file" ;; esac
+        done
+        for file in $changed_files; do
+            cmp -s "$file" "$update_tmp/files/$file" || fail "Cannot verify updated file $file."
+        done
+        update_applying=false
     fi
 
-    update_backup=$(mktemp -d "$gitdir/semver-update-backup.XXXXXX")
-    for file in $changed_files; do
-        mkdir -p "$update_backup/$(dirname "$file")"
-        test ! -f "$file" || cp -p "$file" "$update_backup/$file"
+    for backup in "$gitdir/semver-update-backup" "$gitdir"/semver-update-backup.*; do
+        if test -d "$backup" && test ! -L "$backup"; then
+            rm -rf "$backup" || echo "SemVer: could not remove update backup $backup." >&2
+        fi
     done
-    update_applying=true
-    # Replace the dispatcher last, after downloading and validating everything.
-    for file in $changed_files; do
-        mkdir -p "$(dirname "$file")"
-        cp "$update_tmp/files/$file" "$file"
-        case "$file" in .githooks/*.conf) ;; .githooks/*) chmod +x "$file" ;; esac
-    done
-    update_applying=false
-    echo 'SemVer: updated to the most recent version. Review and commit the updated files.'
-    echo "SemVer: previous files backed up in $update_backup."
+    if test -n "$changed_files"; then
+        echo 'SemVer: updated to the most recent version. Review and commit the updated files.'
+    else
+        echo 'SemVer: updated to the most recent version.'
+    fi
 )
 
 # Configuration belongs to the common Git directory, including in worktrees.

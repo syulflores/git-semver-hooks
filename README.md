@@ -190,11 +190,13 @@ Help, version, and lock clearing run before loading configuration or recovery. R
 
 For `.githooks/semver.conf` and `.github/workflows/release.conf`, it adds missing options beside their neighbors using source defaults. Existing values (even empty ones), comments, and formatting are kept. Commented-out options count as missing; repeated updates add no duplicates.
 
-Backups, including changed configs, go under the Git directory in `semver-update-backup.*`. Your `.gitattributes`, version, changelog, and other project files are kept. Finish recovery, rebases, and merges before updating; review and commit the updated files afterward.
+During an update, the updater backs up files it will replace, including changed configs, under the Git directory in `semver-update-backup.*`. If applying or verifying the update fails, it restores the previous files and keeps the backup. Once it verifies the update, it removes all SemVer update backup directories in that Git directory, including backups from older updates. This cleanup also runs when the files are already up to date.
+
+Your `.gitattributes`, version, changelog, and other project files are kept. Finish recovery, rebases, and merges before updating. Review and commit the updated files afterward.
 
 If `release.conf` is missing, the updater creates it and copies the four publishing settings from the old workflow's top-level `env:` block. Plain values and simple quoted strings work. Complex YAML or GitHub expressions stop the update before replacement; create the config manually and retry.
 
-Older updaters cannot migrate these settings. Create `release.conf` before their first update, or recover settings from the workflow backup afterward.
+Older updaters cannot migrate these settings. Create `release.conf` before their first update, or recover settings from the workflow backup afterward. If an older updater installed the current one and left a backup, rerun `git semver --update` to clean it up.
 
 If nothing differs, the message is `SemVer: updated to the most recent version.` If the source is unavailable or missing, it is `SemVer: can't find the source.` The error hides the repository name and URL.
 
