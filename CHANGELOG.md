@@ -2,6 +2,10 @@
 
 All notable changes are documented here automatically by git-semver-hooks.
 
+## 0.25.0
+
+- feat: added a clear lock command to prevent another-command-is-running lock
+
 ## 0.24.4
 
 - fix: added batch and shell scripts to simplify the install/update

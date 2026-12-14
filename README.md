@@ -145,6 +145,10 @@ Continuation prepares the release locally. Run `git push` to publish.
 
 A commit-hook failure leaves your original code commit intact. Read the output; push stays blocked until preparation succeeds. Fix working-file or connection problems, then run `git semver --sync`.
 
+SemVer creates a command lock while it prepares or synchronizes a release. An overlapping command can encounter the lock, and a forced shutdown or interrupted cleanup can leave it behind. If SemVer reports an existing lock, wait for any running Git or SemVer operations in that checkout, including operations started by your editor. Once you have confirmed they have all stopped, run `git semver --clear-lock`. It moves the lock to a backup inside the checkout's Git directory and preserves the release recovery state. Retry the blocked command, or run `git semver --sync` if the message appeared after a commit.
+
+If an older alias routes `--clear-lock` to a saved engine that reports an unknown option, run `git -c alias.semver='!sh .githooks/semver' semver --clear-lock` with the updated scripts in your checkout. After recovery, `git semver --install` refreshes the alias.
+
 ```sh
 git semver --abort
 ```
@@ -173,11 +177,12 @@ git semver --uninstall     # Restore local settings and disable hooks
 git semver --sync          # Synchronize and refresh the draft without pushing
 git semver --continue      # Resume an interrupted operation
 git semver --abort         # Cancel an interrupted operation
+git semver --clear-lock    # Move the lock aside after checking for active operations
 ```
 
 Short options: `-h` help, `-v` version, `-i` install, `-u` update, `-U` uninstall, `-s` sync, `-c` continue, `-a` abort. Options are case-sensitive; use one per command and do not combine them.
 
-Help and version run before loading configuration or recovery. Run `git semver --install` to refresh an existing alias so these options reach the current script during recovery.
+Help, version, and lock clearing run before loading configuration or recovery. Run `git semver --install` to refresh an existing alias so these options reach the current script during recovery.
 
 ### Updating
 

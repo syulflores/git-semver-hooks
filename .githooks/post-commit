@@ -39,17 +39,22 @@ semver_init() {
 
 semver_lock() {
     lock=$gitdir/semver-command-lock
-    if ! mkdir "$lock" 2>/dev/null; then
+    if ! lock_error=$(mkdir "$lock" 2>&1); then
         test "${1:-}" != --auto-continue || exit 0
-        fail 'Another SemVer command is running (or a crashed command left .git/semver-command-lock).'
+        if test -d "$lock" && test ! -L "$lock"; then
+            echo 'SemVer: Another SemVer command is running (or a crashed command left .git/semver-command-lock).' >&2
+            echo 'SemVer: If you have confirmed all Git and SemVer operations in this checkout have stopped, run git semver --clear-lock, then retry.' >&2
+            exit 1
+        fi
+        fail "Cannot create the SemVer command lock at $lock. $lock_error"
     fi
     semver_lock_owned=true
     trap 'exit 130' 1 2 15
 }
 semver_unlock() {
     test "${semver_lock_owned:-false}" = true || return 0
-    test ! -f "$lock/git-config" || rm -f "$lock/git-config" "$lock/tracking"
-    rmdir "$lock"
+    rm -f "$lock/git-config" "$lock/tracking" || return 1
+    rmdir "$lock" || return 1
     semver_lock_owned=false
 }
 

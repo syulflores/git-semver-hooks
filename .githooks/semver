@@ -1,7 +1,7 @@
 #!/bin/sh
 # Manual installation, updates, uninstallation, synchronization, and recovery.
 set -eu
-semver_version='0.24.4'
+semver_version='0.25.0'
 
 usage() {
     cat <<'EOF'
@@ -18,6 +18,7 @@ Choose one option per invocation; no arguments prints this help.
   -s, --sync       Synchronize history and prepare a release, or resume active work.
   -c, --continue   Resume synchronization after resolving and staging conflicts.
   -a, --abort      Abort active work, retaining completed synchronization.
+      --clear-lock Move the command lock aside after confirming all Git operations have stopped.
 
 Use git semver -h: Git intercepts git semver --help and displays the alias.
 Short options are case-sensitive and cannot be combined.
@@ -32,7 +33,7 @@ case "${1:-}" in
     -v|--version)
         test "$#" -eq 1 || { echo 'SemVer: Unexpected version arguments.' >&2; exit 1; }
         printf 'git-semver-hooks %s\n' "$semver_version"; exit 0 ;;
-    -i|--install|-u|--update|-U|--uninstall|-s|--sync|-c|--continue|-a|--abort|--auto-continue) ;;
+    -i|--install|-u|--update|-U|--uninstall|-s|--sync|-c|--continue|-a|--abort|--auto-continue|--clear-lock) ;;
     *) printf 'SemVer: Unknown option: %s\n' "$1" >&2; usage >&2; exit 1 ;;
 esac
 # Update from the source repository's default branch, independently of origin.
@@ -41,6 +42,31 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 gitdir=$(git rev-parse --absolute-git-dir)
 state=$gitdir/semver-release
+
+# Lock recovery must run before loading the saved engine or acquiring the lock.
+if test "$1" = --clear-lock; then
+    if test "$#" -ne 1; then
+        echo 'SemVer: Unexpected clear-lock arguments.' >&2
+        exit 1
+    fi
+    lock=$gitdir/semver-command-lock
+    if test -L "$lock" || { test -e "$lock" && test ! -d "$lock"; }; then
+        echo "SemVer: Expected a lock directory at $lock. Inspect that path before retrying." >&2
+        exit 1
+    fi
+    if test ! -d "$lock"; then
+        echo 'SemVer: No command lock to clear.'
+        exit 0
+    fi
+    backup=$(mktemp -d "$gitdir/semver-command-lock.stale.XXXXXX")
+    if ! mv "$lock" "$backup/"; then
+        rmdir "$backup"
+        exit 1
+    fi
+    echo "SemVer: Command lock moved to $backup/semver-command-lock."
+    echo 'SemVer: Retry the command that was blocked. If this happened after a commit, run git semver --sync.'
+    exit 0
+fi
 
 # Recovery uses the dispatcher and hook definitions captured before any rebase.
 if test -f "$state/engine" && test "${SEMVER_ENGINE_ACTIVE:-}" != 1; then
@@ -343,7 +369,7 @@ update() (
 # Configuration belongs to the common Git directory, including in worktrees.
 install_dir=$(cd "$(git rev-parse --git-common-dir)" && pwd)/semver-install
 install_keys='alias.semver core.hooksPath semver.enabled push.followTags'
-installed_alias='!f() { p=$(git rev-parse --git-path semver-release/engine) || return; case "${1:-}" in ""|-h|--help|-v|--version|-i|-u|-U|-s|-c|-a) p=.githooks/semver ;; esac; if test ! -f "$p"; then p=.githooks/semver; fi; sh "$p" "$@"; }; f'
+installed_alias='!f() { p=$(git rev-parse --git-path semver-release/engine) || return; case "${1:-}" in ""|-h|--help|-v|--version|-i|-u|-U|-s|-c|-a|--clear-lock) p=.githooks/semver ;; esac; if test ! -f "$p"; then p=.githooks/semver; fi; sh "$p" "$@"; }; f'
 
 is_semver_alias() {
     # Compare bootstrap commands without shell quoting, whitespace, or a final ;.
