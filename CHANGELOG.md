@@ -2,6 +2,10 @@
 
 All notable changes are documented here automatically by git-semver-hooks.
 
+## 0.26.0
+
+- feat: consolidate local semver state under .git/semver
+
 ## 0.25.1
 
 - fix: fixed updater to remove backups when update is successful

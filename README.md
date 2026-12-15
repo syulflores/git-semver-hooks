@@ -145,7 +145,7 @@ Continuation prepares the release locally. Run `git push` to publish.
 
 A commit-hook failure leaves your original code commit intact. Read the output; push stays blocked until preparation succeeds. Fix working-file or connection problems, then run `git semver --sync`.
 
-SemVer creates a command lock while it prepares or synchronizes a release. An overlapping command can encounter the lock, and a forced shutdown or interrupted cleanup can leave it behind. If SemVer reports an existing lock, wait for any running Git or SemVer operations in that checkout, including operations started by your editor. Once you have confirmed they have all stopped, run `git semver --clear-lock`. It moves the lock to a backup inside the checkout's Git directory and preserves the release recovery state. Retry the blocked command, or run `git semver --sync` if the message appeared after a commit.
+SemVer creates a command lock while it prepares or synchronizes a release. An overlapping command can encounter the lock, and a forced shutdown or interrupted cleanup can leave it behind. If SemVer reports an existing lock, wait for any running Git or SemVer operations in that checkout, including operations started by your editor. Once you have confirmed they have all stopped, run `git semver --clear-lock`. It moves the lock to a backup under `semver/` in the checkout's Git directory and preserves the release recovery state. Retry the blocked command, or run `git semver --sync` if the message appeared after a commit.
 
 If an older alias routes `--clear-lock` to a saved engine that reports an unknown option, run `git -c alias.semver='!sh .githooks/semver' semver --clear-lock` with the updated scripts in your checkout. After recovery, `git semver --install` refreshes the alias.
 
@@ -164,6 +164,18 @@ If the branch was published but its tag was rejected:
 3. Run `git semver --sync` again.
 
 The published release commit is kept. This check prevents publishing a draft tag alone if Git omits a rejected branch from the hook input.
+
+## Local SemVer state
+
+SemVer stores its local files under `.git/semver/`. The folder can contain:
+
+- `semver-install/` for the original Git settings restored on uninstall.
+- `semver-draft/` for a prepared release's commit and tag.
+- `semver-release/` and `semver-command-lock/` while work is active.
+- `semver-pending` and `semver-ready` for push validation.
+- Temporary update directories and backups from failed updates or cleared locks.
+
+The first install, update, synchronization, or release preparation with the updated scripts moves existing state into this folder. A push can still read a draft in its original location before migration. Finish or abort an active synchronization using its saved engine. The next SemVer command moves the remaining state. In linked worktrees, each worktree keeps its own release state in its Git directory, and the main Git directory holds the shared installation backup.
 
 ## Commands
 
@@ -190,7 +202,7 @@ Help, version, and lock clearing run before loading configuration or recovery. R
 
 For `.githooks/semver.conf` and `.github/workflows/release.conf`, it adds missing options beside their neighbors using source defaults. Existing values (even empty ones), comments, and formatting are kept. Commented-out options count as missing; repeated updates add no duplicates.
 
-During an update, the updater backs up files it will replace, including changed configs, under the Git directory in `semver-update-backup.*`. If applying or verifying the update fails, it restores the previous files and keeps the backup. Once it verifies the update, it removes all SemVer update backup directories in that Git directory, including backups from older updates. This cleanup also runs when the files are already up to date.
+During an update, the updater backs up files it will replace, including changed configs, under the Git directory in `semver/semver-update-backup.*`. If applying or verifying the update fails, it restores the previous files and keeps the backup. Once it verifies the update, it removes all SemVer update backup directories from `semver/`, including backups moved there from older updates. This cleanup also runs when the files are already up to date.
 
 Your `.gitattributes`, version, changelog, and other project files are kept. Finish recovery, rebases, and merges before updating. Review and commit the updated files afterward.
 
