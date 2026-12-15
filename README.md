@@ -192,7 +192,7 @@ git semver --abort         # Cancel an interrupted operation
 git semver --clear-lock    # Move the lock aside after checking for active operations
 ```
 
-Short options: `-h` help, `-v` version, `-i` install, `-u` update, `-U` uninstall, `-s` sync, `-c` continue, `-a` abort. Options are case-sensitive; use one per command and do not combine them.
+Short options: `-h` help, `-v` version, `-i` install, `-u` update, `-s` sync, `-c` continue, `-a` abort. Options are case-sensitive; use one per command and do not combine them.
 
 Help, version, and lock clearing run before loading configuration or recovery. Run `git semver --install` to refresh an existing alias so these options reach the current script during recovery.
 
